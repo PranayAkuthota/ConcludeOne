@@ -1,195 +1,286 @@
-import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { Briefcase, Plus, ChevronRight, FileText, X, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Briefcase, ChevronRight, Plus, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { cn, formatRelativeTime } from "../lib/utils";
+import { NewCaseModal } from "../components/cases/NewCaseModal";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { StatusBadge } from "../components/ui/StatusBadge";
+import { Skeleton } from "../components/ui/Skeleton";
+import { EmptyState } from "../components/ui/EmptyState";
+
+const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "Processing", label: "Processing" },
+  { key: "Requires Approval", label: "Needs approval" },
+  { key: "Completed", label: "Completed" },
+  { key: "Failed", label: "Failed" },
+];
 
 export default function Cases() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchRef = useRef(null);
+
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  const [formData, setFormData] = useState({
-    title: "",
-    customerId: "",
-    meetingTranscript: "",
-    crmNotes: "",
-    emails: ""
-  });
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [isNewOpen, setIsNewOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
-  const fetchCases = () => {
-    apiFetch("/api/cases")
-      .then(res => res.json())
-      .then(data => {
-        setCases(data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error(err);
-        setLoading(false);
-      });
-  };
-
+  // Load cases (and retry on demand).
   useEffect(() => {
-    fetchCases();
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(false);
+    apiFetch("/api/cases")
+      .then((res) => {
+        if (!res.ok) throw new Error(`Request failed with ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        if (!cancelled) setCases(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!cancelled) setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  // Open the create modal when arriving via ?new=1 (e.g. from the command palette).
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setIsNewOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  // "/" focuses search, unless the user is already typing somewhere.
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      const tag = event.target?.tagName;
+      if (event.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && !event.target?.isContentEditable) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const handleDeleteCase = async (caseId) => {
-    if (!window.confirm("Are you sure you want to delete this case?")) return;
+  const counts = useMemo(() => {
+    const result = { all: cases.length };
+    for (const c of cases) result[c.status] = (result[c.status] || 0) + 1;
+    return result;
+  }, [cases]);
+
+  const visibleCases = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return [...cases]
+      .reverse()
+      .filter((c) => filter === "all" || c.status === filter)
+      .filter((c) => !q || `${c.title} ${c.customerId}`.toLowerCase().includes(q));
+  }, [cases, filter, query]);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setDeleteError("");
     try {
-      await apiFetch(`/api/cases/${caseId}`, {
-        method: "DELETE"
-      });
-      setCases(prev => prev.filter(c => c._id !== caseId));
-    } catch(e) {
-      console.error(e);
+      const res = await apiFetch(`/api/cases/${pendingDelete._id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`Request failed with ${res.status}`);
+      setCases((prev) => prev.filter((c) => c._id !== pendingDelete._id));
+      setPendingDelete(null);
+    } catch (err) {
+      console.error(err);
+      setDeleteError("Couldn't delete this case. Please try again.");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleCreateCase = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const res = await apiFetch("/api/cases", {
-        method: "POST",
-        body: {
-          title: formData.title || "New Analysis Case",
-          customerId: formData.customerId || "UNKNOWN",
-          inputs: {
-            meetingTranscript: formData.meetingTranscript,
-            crmNotes: formData.crmNotes,
-            emails: formData.emails
-          }
-        }
-      });
-      const newCase = await res.json();
-      window.location.href = `/cases/${newCase._id}`;
-    } catch (e) {
-      console.error(e);
-      setIsSubmitting(false);
-    }
-  };
+  const isFiltered = filter !== "all" || query.trim() !== "";
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between border-b border-border/50 pb-6">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 border-b border-border/60 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Cases</h1>
-          <p className="text-muted-foreground mt-1 text-[15px]">
-            Manage and view all customer analysis cases.
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Cases</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {loading ? "Loading analysis cases…" : `${cases.length} analysis ${cases.length === 1 ? "case" : "cases"} in your workspace`}
           </p>
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="btn-premium">
-          <Plus className="mr-2 h-4 w-4" /> New Analysis Case
+        <button type="button" onClick={() => setIsNewOpen(true)} className="btn btn-primary self-start sm:self-auto">
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New analysis case
         </button>
       </div>
 
-      <div className="rounded-lg border border-border bg-white shadow-sm overflow-hidden">
-        <table className="w-full text-sm text-left">
-          <thead className="text-[11px] uppercase tracking-wider bg-[#F9FAFB] border-b border-border text-muted-foreground font-bold">
-            <tr>
-              <th className="px-6 py-4 font-medium">Case Title</th>
-              <th className="px-6 py-4 font-medium">Customer ID</th>
-              <th className="px-6 py-4 font-medium">Status</th>
-              <th className="px-6 py-4 font-medium text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan="4" className="px-6 py-8 text-center text-muted-foreground">Loading cases...</td></tr>
-            ) : cases.length === 0 ? (
-              <tr><td colSpan="4" className="px-6 py-8 text-center text-muted-foreground">No cases found. Create a new case to start.</td></tr>
-            ) : (
-              [...cases].reverse().map((c) => (
-                <tr key={c._id} className="border-b border-border/50 hover:bg-gray-50/50 transition-colors">
-                  <td className="px-6 py-4 font-medium">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <span className="truncate text-[14px] text-foreground font-semibold">{c.title}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-muted-foreground text-[13px]">{c.customerId}</td>
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-sm text-[11px] font-bold uppercase tracking-wider border ${
-                      c.status === 'Completed' 
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300' 
-                        : c.status === 'Requires Approval' 
-                          ? 'bg-amber-50 text-amber-700 border-amber-300' 
-                          : c.status === 'Failed'
-                            ? 'bg-red-50 text-red-700 border-red-300'
-                            : 'bg-blue-50 text-blue-700 border-blue-300'
-                    }`}>
-                      {c.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end space-x-4">
-                      <Link to={`/cases/${c._id}`} className="inline-flex items-center text-[13px] font-semibold text-primary hover:underline">
-                        View Details <ChevronRight className="ml-1 h-3 w-3" />
-                      </Link>
-                      <button 
-                        onClick={() => handleDeleteCase(c._id)} 
-                        className="text-muted-foreground hover:text-red-600 transition-colors p-1"
-                        title="Delete Case"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+      {/* Toolbar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div role="tablist" aria-label="Filter cases by status" className="flex w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1 lg:w-auto">
+          {FILTERS.map((f) => {
+            const selected = filter === f.key;
+            const count = counts[f.key] ?? 0;
+            return (
+              <button
+                key={f.key}
+                role="tab"
+                type="button"
+                aria-selected={selected}
+                onClick={() => setFilter(f.key)}
+                className={cn(
+                  "flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                  selected ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {f.label}
+                <span className={cn("tabular-nums text-[11px]", selected ? "text-muted-foreground" : "text-muted-foreground/70")}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full lg:w-80">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <input
+            ref={searchRef}
+            type="search"
+            aria-label="Search cases"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search title or customer…"
+            className="input h-9 pl-9 pr-12"
+          />
+          <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
+            /
+          </kbd>
+        </div>
       </div>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-          <div className="bg-card w-full max-w-2xl rounded-xl shadow-lg border border-border flex flex-col max-h-[90vh]">
-            <div className="flex items-center justify-between p-6 border-b border-border">
-              <h2 className="text-xl font-bold">Create New Analysis Case</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground">
-                <X className="h-5 w-5" />
+      {/* List */}
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        {loading ? (
+          <div className="divide-y divide-border/60">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-4 px-5 py-4">
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-1/3" />
+                  <Skeleton className="h-3 w-1/4" />
+                </div>
+                <Skeleton className="h-6 w-24 rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : loadError ? (
+          <EmptyState
+            icon={Briefcase}
+            title="Couldn't load cases"
+            description="Check your connection, then try again."
+            action={
+              <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="btn btn-secondary">
+                Try again
               </button>
-            </div>
-            <div className="p-6 overflow-y-auto">
-              <form id="createCaseForm" onSubmit={handleCreateCase} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Case Title</label>
-                    <input required type="text" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary" placeholder="e.g. Q3 Renewal Risk" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Customer ID</label>
-                    <input required type="text" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary" placeholder="e.g. CUST-123" value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})} />
-                  </div>
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Meeting Transcript</label>
-                  <textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary min-h-[100px]" placeholder="Paste latest meeting transcript here..." value={formData.meetingTranscript} onChange={e => setFormData({...formData, meetingTranscript: e.target.value})} />
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">CRM Notes (Account Health, Opportunity Value, etc.)</label>
-                  <textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary min-h-[80px]" placeholder="Paste Salesforce/Hubspot notes here..." value={formData.crmNotes} onChange={e => setFormData({...formData, crmNotes: e.target.value})} />
+            }
+          />
+        ) : cases.length === 0 ? (
+          <EmptyState
+            icon={Briefcase}
+            title="No cases yet"
+            description="Start your first analysis. Paste a transcript, CRM notes or emails, and agents will recommend a next best action."
+            action={
+              <button type="button" onClick={() => setIsNewOpen(true)} className="btn btn-primary">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Create your first case
+              </button>
+            }
+          />
+        ) : visibleCases.length === 0 ? (
+          <EmptyState
+            icon={Search}
+            title="No cases match"
+            description="Try a different search or clear the filters."
+            action={
+              isFiltered ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilter("all");
+                    setQuery("");
+                  }}
+                  className="btn btn-secondary"
+                >
+                  Clear filters
+                </button>
+              ) : null
+            }
+          />
+        ) : (
+          <ul className="divide-y divide-border/60">
+            {visibleCases.map((c) => (
+              <li
+                key={c._id}
+                className="group relative flex items-center gap-4 px-5 py-4 transition-colors hover:bg-muted/40"
+              >
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to={`/cases/${c._id}`}
+                    className="block truncate text-sm font-semibold text-foreground focus:outline-none after:absolute after:inset-0"
+                  >
+                    {c.title}
+                  </Link>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <span className="font-mono">{c.customerId}</span>
+                    {c.createdAt && <span> · {formatRelativeTime(c.createdAt)}</span>}
+                  </p>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Recent Email Threads</label>
-                  <textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary min-h-[80px]" placeholder="Paste relevant customer emails here..." value={formData.emails} onChange={e => setFormData({...formData, emails: e.target.value})} />
-                </div>
-              </form>
-            </div>
-            <div className="p-6 border-t border-border flex justify-end space-x-3 bg-muted/20">
-              <button onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-sm font-medium border border-input bg-background rounded-md hover:bg-muted">Cancel</button>
-              <button type="submit" form="createCaseForm" disabled={isSubmitting} className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 flex items-center">
-                {isSubmitting ? "Orchestrating Agents..." : "Analyze Case"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                <StatusBadge status={c.status} className="shrink-0" />
+                <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 md:block" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteError("");
+                    setPendingDelete(c);
+                  }}
+                  aria-label={`Delete case ${c.title}`}
+                  title="Delete case"
+                  className="relative z-10 rounded-md p-2 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <NewCaseModal open={isNewOpen} onClose={() => setIsNewOpen(false)} />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete this case?"
+        description={pendingDelete ? `“${pendingDelete.title}” and its agent logs will be removed. This can't be undone.` : ""}
+        confirmLabel="Delete case"
+        busy={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

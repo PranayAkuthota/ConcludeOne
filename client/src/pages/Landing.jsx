@@ -1,257 +1,345 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BrainCircuit, Bot, ShieldCheck, ChevronRight, Activity, Cpu, Database, CheckSquare, Network } from "lucide-react";
+import { ArrowRight, Check, Menu, X } from "lucide-react";
+import { InteractiveField } from "../components/landing/InteractiveField";
+import { updateSpotlight } from "../lib/spotlight";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
+
+const NAV_LINKS = [
+  { href: "#features", label: "Features" },
+  { href: "#orchestration", label: "Multi-Agent RAG" },
+  { href: "#security", label: "Decision Risk" },
+];
+
+const FEATURES = [
+  {
+    n: "01",
+    title: "Orchestrated State Machine",
+    body: "Deterministic execution paths coordinate context gathering, risk assessment, recommendation, and memory compilation.",
+  },
+  {
+    n: "02",
+    title: "Quantitative Risk Engine",
+    body: "Calculates numerical scores for Deal Risk and Churn Risk to calibrate priorities before synthesizing actions.",
+  },
+  {
+    n: "03",
+    title: "Reasoning Memory Persistence",
+    body: "Approved business recommendations are written to MongoDB long-term memory for contextual injection in future workflows.",
+  },
+];
+
+const VECTOR_STORES = [
+  ["Product Specifications Docs", "1,200 vectors"],
+  ["Enterprise Pricing Playbooks", "12 playbooks"],
+  ["Commercial Concession Limits", "45 policies"],
+];
+
+const AGENTS = [
+  ["Planner", "Chooses which specialists run, in parallel where possible."],
+  ["Meeting", "Reads the transcript for objections, sentiment and commitments."],
+  ["CRM context", "Pulls account health, opportunity value and stage."],
+  ["Enterprise context", "Retrieves matching playbooks from the vector store."],
+  ["Risk", "Scores deal and churn risk before any action is proposed."],
+  ["Recommendation", "Drafts the next best action and a 24–72 hour plan."],
+  ["Explainability", "Writes the evidence trail behind every recommendation."],
+  ["Memory", "Stores approved decisions for future cases."],
+];
+
+function SectionLabel({ children }) {
+  return <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-foreground0">{children}</p>;
+}
+
+function Bullet({ children }) {
+  return (
+    <li className="flex items-start gap-3 text-[15px] text-foreground/80">
+      <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-foreground0" aria-hidden="true" />
+      <span>{children}</span>
+    </li>
+  );
+}
 
 export default function Landing() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-foreground font-sans flex flex-col justify-between overflow-x-hidden">
-      {/* Header / Navigation */}
-      <header className="border-b border-border bg-white/80 backdrop-blur-md sticky top-0 z-50 px-6 py-4 transition-all">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <BrainCircuit className="h-6 w-6 text-primary" />
-            <span className="text-base font-bold tracking-tight uppercase">Conclude One</span>
-          </div>
-          <nav className="hidden md:flex items-center space-x-8 text-sm font-medium text-muted-foreground">
-            <a href="#features" className="hover:text-foreground transition-colors">Features</a>
-            <a href="#orchestration" className="hover:text-foreground transition-colors">Multi-Agent RAG</a>
-            <a href="#security" className="hover:text-foreground transition-colors">Decision Risk</a>
+    <div className="min-h-screen bg-background font-sans text-foreground antialiased selection:bg-foreground/15">
+      {/* Header */}
+      <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+          <Link to="/" className="text-[13px] font-semibold tracking-[0.18em] text-foreground">
+            CONCLUDE ONE
+          </Link>
+
+          <nav aria-label="Primary" className="hidden items-center gap-9 text-[13px] text-muted-foreground md:flex">
+            {NAV_LINKS.map((l) => (
+              <a key={l.href} href={l.href} className="transition-colors hover:text-foreground">
+                {l.label}
+              </a>
+            ))}
           </nav>
-          <div className="flex items-center space-x-4">
-            <Link to="/signin" className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5">
-              Sign In
+
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link to="/signin" className="hidden px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:block">
+              Sign in
             </Link>
-            <Link to="/signup" className="inline-flex items-center justify-center rounded-md text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 shadow-sm transition-all active:scale-95">
-              Create Account
+            <Link
+              to="/signup"
+              className="rounded-full bg-primary px-4 py-2 text-[13px] font-medium text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[0.96]"
+            >
+              Create account
             </Link>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-menu"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              className="ml-1 rounded-md p-2 text-muted-foreground hover:text-foreground md:hidden"
+            >
+              {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+            </button>
           </div>
         </div>
+
+        {menuOpen && (
+          <nav id="mobile-menu" aria-label="Mobile" className="border-t border-border px-6 py-3 md:hidden">
+            {NAV_LINKS.map((l) => (
+              <a key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-foreground/80">
+                {l.label}
+              </a>
+            ))}
+            <Link to="/signin" className="block py-2.5 text-sm text-foreground/80">
+              Sign in
+            </Link>
+          </nav>
+        )}
       </header>
 
-      {/* Hero Section */}
-      <main className="flex-1">
-        <section className="relative px-6 pt-20 pb-24 overflow-hidden border-b border-border bg-white">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Hero Content */}
-            <div className="lg:col-span-6 space-y-6 animate-fade-in">
-              <div className="inline-flex items-center space-x-2 bg-muted px-3 py-1 rounded-full text-xs font-semibold text-muted-foreground">
-                <Bot className="h-3.5 w-3.5" />
-                <span>LangGraph-Powered Multi-Agent Workflows</span>
-              </div>
-              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-foreground leading-[1.1]">
-                Enterprise Decision <br />
-                <span className="text-muted-foreground">Intelligence Platform</span>
+      <main>
+        {/* Hero */}
+        <section className="relative overflow-hidden touch-pan-y">
+          <InteractiveField />
+          <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-16 px-6 pb-28 pt-24 lg:grid-cols-[1.1fr_0.9fr] lg:pt-32">
+            <div>
+              <SectionLabel>LangGraph-powered multi-agent workflows</SectionLabel>
+              <h1 className="mt-6 text-[2.75rem] font-semibold leading-[1.05] tracking-[-0.03em] text-foreground sm:text-6xl">
+                Enterprise decision
+                <br />
+                <span className="text-foreground0">intelligence platform</span>
               </h1>
-              <p className="text-base text-muted-foreground max-w-lg leading-relaxed">
-                Coordinate specialized AI agents (Meeting, CRM, context, risk, and explainability) to ingest customer context and synthesize actionable executive briefs.
+              <p className="mt-7 max-w-md text-[15px] leading-relaxed text-muted-foreground">
+                Coordinate specialized AI agents (Meeting, CRM, context, risk, and explainability) to ingest customer
+                context and synthesize actionable executive briefs.
               </p>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center space-y-3 sm:space-y-0 sm:space-x-4 pt-4">
-                <Link to="/signup" className="inline-flex items-center justify-center rounded-md text-sm font-bold bg-primary text-primary-foreground hover:bg-primary/90 px-6 py-3 shadow-md transition-all active:scale-95">
-                  Get Started Free <ChevronRight className="ml-2 h-4 w-4" />
+              <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Link
+                  to="/signup"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[0.97]"
+                >
+                  Get started free <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <a href="#features" className="inline-flex items-center justify-center rounded-md text-sm font-semibold border border-border bg-[#F9FAFB] text-foreground hover:bg-muted px-6 py-3 transition-colors">
-                  Explore Features
+                <a
+                  href="#features"
+                  className="inline-flex items-center justify-center rounded-full border border-border px-6 py-3 text-sm text-foreground/80 transition-all duration-200 hover:border-foreground/30 hover:text-foreground active:scale-[0.97]"
+                >
+                  Explore features
                 </a>
               </div>
             </div>
 
-            {/* Right Hero Interface Mockup */}
-            <div className="lg:col-span-6 animate-slide-up">
-              <div className="glass-panel rounded-xl overflow-hidden border border-border bg-[#F9FAFB] shadow-elevated">
-                {/* Mock Header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-white">
-                  <div className="flex items-center space-x-1.5">
-                    <span className="h-3.5 w-3.5 rounded-full bg-[#E4E4E7]" />
-                    <span className="h-3.5 w-3.5 rounded-full bg-[#E4E4E7]" />
-                    <span className="h-3.5 w-3.5 rounded-full bg-[#E4E4E7]" />
-                  </div>
-                  <span className="text-xs font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded">langgraph-workflow-viz</span>
+            {/* Workflow preview */}
+            <div onPointerMove={updateSpotlight} className="spotlight rounded-2xl border border-border bg-card p-7 shadow-2xl shadow-black/10">
+              <div className="flex items-center justify-between border-b border-border pb-5">
+                <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-foreground0">langgraph-workflow-viz</span>
+                <span className="rounded-full border border-border px-2.5 py-0.5 text-[11px] text-muted-foreground">Live</span>
+              </div>
+
+              <div className="mt-6 flex items-center justify-between rounded-xl border border-border px-4 py-3.5">
+                <div>
+                  <p className="text-sm font-medium text-foreground">1. Planner Agent</p>
+                  <p className="text-xs text-foreground0">Dynamic routing decision</p>
                 </div>
-                {/* Mock Graph Visualization */}
-                <div className="p-6 space-y-4">
-                  {/* Step 1: Input */}
-                  <div className="flex items-center justify-between bg-white border border-border p-3 rounded-lg shadow-sm">
-                    <div className="flex items-center space-x-3">
-                      <div className="h-8 w-8 rounded bg-primary/10 flex items-center justify-center">
-                        <Cpu className="h-4 w-4 text-primary" />
-                      </div>
-                      <div>
-                        <div className="text-[12px] font-bold text-foreground">1. Planner Agent</div>
-                        <div className="text-[10px] text-muted-foreground">Dynamic Routing Decision</div>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Active</span>
-                  </div>
+                <span className="text-xs text-muted-foreground">Active</span>
+              </div>
 
-                  {/* Arrow Connectors */}
-                  <div className="flex justify-around items-center h-6 text-muted-foreground/30">
-                    <div className="w-0.5 h-full bg-dashed border-l border-border" />
-                    <div className="w-0.5 h-full bg-dashed border-l border-border" />
-                    <div className="w-0.5 h-full bg-dashed border-l border-border" />
+              <div className="my-4 grid grid-cols-3 gap-2">
+                {[
+                  ["Meeting Agent", "sentiment = objection"],
+                  ["CRM Agent", "$150k ARR at risk"],
+                  ["RAG Agent", "Pricing policy loaded"],
+                ].map(([name, note]) => (
+                  <div key={name} className="rounded-xl border border-border p-3 text-center">
+                    <p className="text-[12px] font-medium text-foreground">{name}</p>
+                    <p className="mt-1 text-[11px] leading-snug text-foreground0">{note}</p>
                   </div>
+                ))}
+              </div>
 
-                  {/* Parallel Agents */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="bg-white border border-border p-2.5 rounded-lg shadow-sm flex flex-col items-center justify-center text-center">
-                      <Bot className="h-4 w-4 text-muted-foreground mb-1" />
-                      <span className="text-[10px] font-bold">Meeting Agent</span>
-                      <span className="text-[8px] text-emerald-600 font-semibold">sentiment = objection</span>
-                    </div>
-                    <div className="bg-white border border-border p-2.5 rounded-lg shadow-sm flex flex-col items-center justify-center text-center">
-                      <Database className="h-4 w-4 text-muted-foreground mb-1" />
-                      <span className="text-[10px] font-bold">CRM Agent</span>
-                      <span className="text-[8px] text-muted-foreground">$150k ARR at Risk</span>
-                    </div>
-                    <div className="bg-white border border-border p-2.5 rounded-lg shadow-sm flex flex-col items-center justify-center text-center">
-                      <Network className="h-4 w-4 text-muted-foreground mb-1" />
-                      <span className="text-[10px] font-bold">RAG Agent</span>
-                      <span className="text-[8px] text-muted-foreground">Pricing Policy Loaded</span>
-                    </div>
-                  </div>
-
-                  {/* Arrow Connectors */}
-                  <div className="flex justify-center items-center h-6 text-muted-foreground/30">
-                    <div className="w-0.5 h-full bg-dashed border-l border-border" />
-                  </div>
-
-                  {/* Final Decision */}
-                  <div className="bg-white border border-border p-3 rounded-lg shadow-sm">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="h-8 w-8 rounded bg-primary flex items-center justify-center text-white">
-                          <CheckSquare className="h-4 w-4" />
-                        </div>
-                        <div>
-                          <div className="text-[12px] font-bold text-foreground">Decision Brief Synthesis</div>
-                          <div className="text-[10px] text-emerald-600 font-medium">96% confidence score</div>
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Completed</span>
-                    </div>
-                  </div>
+              <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3.5">
+                <div>
+                  <p className="text-sm font-medium text-foreground">Decision brief synthesis</p>
+                  <p className="font-mono text-xs text-muted-foreground">96% confidence score</p>
                 </div>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-foreground0">Completed</span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Feature Grid */}
-        <section id="features" className="max-w-7xl mx-auto px-6 py-20">
-          <div className="text-center max-w-xl mx-auto mb-16">
-            <h2 className="text-3xl font-extrabold text-foreground tracking-tight">Structured Decision Intelligence</h2>
-            <p className="text-sm text-muted-foreground mt-3">Synthesizing fragmented sales data and playbook context into single next best actions.</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-white border border-border p-8 rounded-xl shadow-sm hover:shadow-md transition-shadow">
-              <Bot className="h-8 w-8 text-primary mb-4" />
-              <h3 className="text-lg font-bold text-foreground">Orchestrated State Machine</h3>
-              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                Deterministic execution paths coordinate context gathering, risk assessment, recommendation, and memory compilation.
+        {/* Features */}
+        <section id="features" className="border-t border-border py-28">
+          <div className="mx-auto max-w-6xl px-6">
+            <div className="max-w-xl">
+              <SectionLabel>Features</SectionLabel>
+              <h2 className="mt-4 text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl">
+                Structured decision intelligence
+              </h2>
+              <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
+                Synthesizing fragmented sales data and playbook context into single next best actions.
               </p>
             </div>
-            <div className="bg-white border border-border p-8 rounded-xl shadow-sm hover:shadow-md transition-shadow">
-              <Activity className="h-8 w-8 text-primary mb-4" />
-              <h3 className="text-lg font-bold text-foreground">Quantitative Risk Engine</h3>
-              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                Calculates numerical scores for Deal Risk and Churn Risk to calibrate priorities before synthesizing actions.
-              </p>
-            </div>
-            <div className="bg-white border border-border p-8 rounded-xl shadow-sm hover:shadow-md transition-shadow">
-              <ShieldCheck className="h-8 w-8 text-primary mb-4" />
-              <h3 className="text-lg font-bold text-foreground">Reasoning Memory Persistence</h3>
-              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                Approved business recommendations are written to MongoDB long-term memory for contextual injection in future workflows.
-              </p>
+
+            <div className="mt-16 grid gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-3">
+              {FEATURES.map((f) => (
+                <article key={f.n} onPointerMove={updateSpotlight} className="spotlight bg-background p-8">
+                  <span className="font-mono text-xs text-foreground0">{f.n}</span>
+                  <h3 className="mt-10 text-base font-medium text-foreground">{f.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
+                </article>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* Multi-Agent RAG Section */}
-        <section id="orchestration" className="bg-white border-t border-b border-border/60 py-20 px-6">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-6 space-y-6">
-              <h2 className="text-3xl font-extrabold text-foreground tracking-tight">Multi-Agent RAG & Document Retrieval</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Connect your business playbooks, standard operational guidelines, and pricing charts. Conclude One queries a secure local vector store (ChromaDB) to inject hyper-specific policy guardrails directly into the agent reasoning context.
+        {/* Multi-Agent RAG */}
+        <section id="orchestration" className="border-t border-border py-28">
+          <div className="mx-auto grid max-w-6xl gap-16 px-6 lg:grid-cols-2 lg:items-center">
+            <div>
+              <SectionLabel>Multi-Agent RAG</SectionLabel>
+              <h2 className="mt-4 text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl">
+                Document retrieval for every decision
+              </h2>
+              <p className="mt-5 text-[15px] leading-relaxed text-muted-foreground">
+                Connect your business playbooks, standard operational guidelines, and pricing charts. Conclude One queries a
+                secure local vector store (ChromaDB) to inject hyper-specific policy guardrails directly into the agent
+                reasoning context.
               </p>
-              <ul className="space-y-3 text-sm font-semibold text-slate-700">
-                <li className="flex items-center"><CheckSquare className="h-4 w-4 text-emerald-500 mr-2" /> Synced Salesforce & HubSpot CRM profiles</li>
-                <li className="flex items-center"><CheckSquare className="h-4 w-4 text-emerald-500 mr-2" /> Automated compliance & discount policy matching</li>
-                <li className="flex items-center"><CheckSquare className="h-4 w-4 text-emerald-500 mr-2" /> Dynamic context routing based on customer sentiment</li>
+              <ul className="mt-8 space-y-4">
+                <Bullet>Synced Salesforce &amp; HubSpot CRM profiles</Bullet>
+                <Bullet>Automated compliance &amp; discount policy matching</Bullet>
+                <Bullet>Dynamic context routing based on customer sentiment</Bullet>
               </ul>
             </div>
-            <div className="lg:col-span-6">
-              <div className="glass-panel p-6 rounded-xl bg-[#F9FAFB] border border-border/80 shadow-sm space-y-4">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block">Active Vector Stores</span>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center p-3 bg-white rounded border border-border/50">
-                    <span className="text-xs font-bold text-slate-800">Product Specifications Docs</span>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">1,200 Vectors</span>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-white rounded border border-border/50">
-                    <span className="text-xs font-bold text-slate-800">Enterprise Pricing Playbooks</span>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">12 Playbooks</span>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-white rounded border border-border/50">
-                    <span className="text-xs font-bold text-slate-800">Commercial Concession Limits</span>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">45 Policies</span>
-                  </div>
-                </div>
-              </div>
+
+            <div onPointerMove={updateSpotlight} className="spotlight rounded-2xl border border-border bg-card p-7">
+              <SectionLabel>Active vector stores</SectionLabel>
+              <ul className="mt-6 divide-y divide-white/[0.06] border-y border-border">
+                {VECTOR_STORES.map(([name, count]) => (
+                  <li key={name} className="flex items-center justify-between gap-4 py-4">
+                    <span className="text-sm text-foreground">{name}</span>
+                    <span className="shrink-0 font-mono text-xs text-foreground0">{count}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>
 
-        {/* Decision Risk Section */}
-        <section id="security" className="max-w-7xl mx-auto px-6 py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-6 order-last lg:order-first">
-              <div className="glass-panel p-6 rounded-xl bg-white border border-border/80 shadow-sm space-y-4">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block">Deal Risk Evaluator</span>
-                <div className="space-y-3">
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs font-bold text-slate-700">
-                      <span>Contract Renewal Health</span>
-                      <span className="text-emerald-600">92%</span>
+        {/* Decision Risk */}
+        <section id="security" className="border-t border-border py-28">
+          <div className="mx-auto grid max-w-6xl gap-16 px-6 lg:grid-cols-2 lg:items-center">
+            <div onPointerMove={updateSpotlight} className="spotlight order-last rounded-2xl border border-border bg-card p-7 lg:order-first">
+              <SectionLabel>Deal risk evaluator</SectionLabel>
+              <div className="mt-8 space-y-7">
+                {[
+                  ["Contract renewal health", 92, "text-foreground"],
+                  ["Competitor pressure churn risk", 14, "text-muted-foreground"],
+                ].map(([label, value, tone]) => (
+                  <div key={label}>
+                    <div className="flex items-baseline justify-between text-sm">
+                      <span className="text-foreground/80">{label}</span>
+                      <span className={`font-mono ${tone}`}>{value}%</span>
                     </div>
-                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div className="bg-emerald-500 h-full rounded-full" style={{ width: '92%' }} />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs font-bold text-slate-700">
-                      <span>Competitor Pressure Churn Risk</span>
-                      <span className="text-rose-600">14%</span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div className="bg-rose-500 h-full rounded-full" style={{ width: '14%' }} />
+                    <div className="mt-3 h-px w-full bg-border">
+                      <div className="h-px bg-primary" style={{ width: `${value}%` }} />
                     </div>
                   </div>
-                </div>
+                ))}
               </div>
             </div>
-            <div className="lg:col-span-6 space-y-6">
-              <h2 className="text-3xl font-extrabold text-foreground tracking-tight">Quantitative Decision Risk Engines</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Our Risk Assessor Agent assigns numerical weights to critical business threats by parsing account records. Calculate renewal safety factors and compliance issues before formulating proposed deal concessions.
+
+            <div>
+              <SectionLabel>Decision risk</SectionLabel>
+              <h2 className="mt-4 text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl">
+                Quantitative decision risk engines
+              </h2>
+              <p className="mt-5 text-[15px] leading-relaxed text-muted-foreground">
+                Our Risk Assessor Agent assigns numerical weights to critical business threats by parsing account records.
+                Calculate renewal safety factors and compliance issues before formulating proposed deal concessions.
               </p>
-              <ul className="space-y-3 text-sm font-semibold text-slate-700">
-                <li className="flex items-center"><CheckSquare className="h-4 w-4 text-indigo-500 mr-2" /> Live churn prediction matrix models</li>
-                <li className="flex items-center"><CheckSquare className="h-4 w-4 text-indigo-500 mr-2" /> Competitor evaluation detection from call transcripts</li>
-                <li className="flex items-center"><CheckSquare className="h-4 w-4 text-indigo-500 mr-2" /> Transparent agent confidence scores on every case</li>
+              <ul className="mt-8 space-y-4">
+                <Bullet>Live churn prediction matrix models</Bullet>
+                <Bullet>Competitor evaluation detection from call transcripts</Bullet>
+                <Bullet>Transparent agent confidence scores on every case</Bullet>
               </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* Agents */}
+        <section className="border-t border-border py-28">
+          <div className="mx-auto grid max-w-6xl gap-16 px-6 lg:grid-cols-[0.8fr_1.2fr]">
+            <div>
+              <SectionLabel>The agents</SectionLabel>
+              <h2 className="mt-4 text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl">
+                Specialists, coordinated by a planner.
+              </h2>
+              <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                Each agent has one job and leaves a trace. The planner decides which ones run, so a simple renewal doesn't
+                pay for a full review.
+              </p>
+            </div>
+            <ul className="divide-y divide-white/[0.06] border-y border-border">
+              {AGENTS.map(([name, role]) => (
+                <li key={name} className="grid gap-2 py-5 sm:grid-cols-[200px_1fr] sm:gap-8">
+                  <span className="text-sm font-medium text-foreground">{name}</span>
+                  <span className="text-sm leading-relaxed text-muted-foreground">{role}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* Closing CTA */}
+        <section className="border-t border-border py-28">
+          <div className="mx-auto max-w-6xl px-6 text-center">
+            <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
+              Make every decision traceable.
+            </h2>
+            <p className="mx-auto mt-5 max-w-md text-[15px] text-muted-foreground">
+              Approved recommendations feed long-term memory, so every future workflow starts with what your team already learned.
+            </p>
+            <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
+              <Link
+                to="/signup"
+                className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[0.97]"
+              >
+                Create account <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link to="/signin" className="px-6 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground">
+                Sign in
+              </Link>
             </div>
           </div>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border bg-white px-6 py-8">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground space-y-4 md:space-y-0">
-          <div className="flex items-center space-x-2">
-            <BrainCircuit className="h-4 w-4 text-primary" />
-            <span className="font-bold tracking-tight uppercase text-foreground">Conclude One</span>
-          </div>
-          <p>© 2026 Conclude One. All rights reserved. Built for modern enterprise decision intelligence.</p>
+      <footer className="border-t border-border py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-xs text-foreground0 sm:flex-row">
+          <span className="font-semibold tracking-[0.18em] text-foreground/80">CONCLUDE ONE</span>
+          <span>© 2026 Conclude One. Built for modern enterprise decision intelligence.</span>
         </div>
       </footer>
     </div>

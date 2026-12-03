@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { Settings as SettingsIcon, User, Bot, Database, Save, Key, Sliders, CheckCircle2, ShieldAlert, AlertTriangle, Loader2, LayoutGrid, Sparkles } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { AppearanceCard } from "../components/settings/AppearanceCard";
 
 export default function Settings() {
   const { user } = useAuth();
@@ -194,6 +195,8 @@ export default function Settings() {
               </form>
             </div>
           )}
+
+          {activeTab === "profile" && <AppearanceCard />}
 
           {/* B2B Decision Domain Tab */}
           {activeTab === "domain" && (

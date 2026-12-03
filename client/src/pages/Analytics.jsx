@@ -94,22 +94,22 @@ export default function Analytics() {
               <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorCases" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#1e293b" stopOpacity={0.1}/>
-                    <stop offset="95%" stopColor="#1e293b" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#a1a1aa" stopOpacity={0.1}/>
+                    <stop offset="95%" stopColor="#a1a1aa" stopOpacity={0}/>
                   </linearGradient>
                   <linearGradient id="colorApprovals" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.1}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#34d399" stopOpacity={0.1}/>
+                    <stop offset="95%" stopColor="#34d399" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="name" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} />
                 <Tooltip 
-                  contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e4e4e7', borderRadius: '8px', color: '#09090b', padding: '12px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                  itemStyle={{ color: '#09090b', fontSize: '13px', fontWeight: 'bold' }}
+                  contentStyle={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--popover-foreground))', padding: '12px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                  itemStyle={{ color: 'hsl(var(--popover-foreground))', fontSize: '13px', fontWeight: 'bold' }}
                 />
-                <Area type="monotone" dataKey="cases" stroke="#1e293b" strokeWidth={2} fillOpacity={1} fill="url(#colorCases)" name="Cases Analyzed" />
-                <Area type="monotone" dataKey="approvals" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorApprovals)" name="Approved Actions" />
+                <Area type="monotone" dataKey="cases" stroke="#a1a1aa" strokeWidth={2} fillOpacity={1} fill="url(#colorCases)" name="Cases Analyzed" />
+                <Area type="monotone" dataKey="approvals" stroke="#34d399" strokeWidth={2} fillOpacity={1} fill="url(#colorApprovals)" name="Approved Actions" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -124,11 +124,11 @@ export default function Analytics() {
                 <XAxis dataKey="name" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} />
                 <Tooltip 
-                  cursor={{fill: '#f4f4f5'}}
-                  contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e4e4e7', borderRadius: '8px', color: '#09090b', padding: '12px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                  itemStyle={{ color: '#09090b', fontSize: '13px', fontWeight: 'bold' }}
+                  cursor={{fill: 'hsl(var(--muted))'}}
+                  contentStyle={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', borderRadius: '8px', color: 'hsl(var(--popover-foreground))', padding: '12px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                  itemStyle={{ color: 'hsl(var(--popover-foreground))', fontSize: '13px', fontWeight: 'bold' }}
                 />
-                <Bar dataKey="time" fill="#1e293b" radius={[4, 4, 0, 0]} name="Execution Time (ms)" />
+                <Bar dataKey="time" fill="#52525b" radius={[4, 4, 0, 0]} name="Execution Time (ms)" />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -1,46 +1,83 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import { CheckCircle2, AlertTriangle, ShieldAlert, Cpu, FileText, ArrowLeft, History, Database, BookOpen, Layers, Check, Search, TrendingUp, X, ShieldCheck, Users, Activity, Zap, Clock, AlertOctagon, Info, BarChart3, Goal, Briefcase, PlayCircle, Network } from "lucide-react";
+import { CheckCircle2, AlertTriangle, ShieldAlert, Cpu, FileText, ArrowLeft, History, Database, Layers, Search, TrendingUp, ShieldCheck, Activity, Zap, AlertOctagon, Info, Goal, Network, Loader2 } from "lucide-react";
 import ExecutionGraph from "../components/ExecutionGraph";
 import { apiFetch } from "../lib/api";
+import { Modal } from "../components/ui/Modal";
+import { StatusBadge } from "../components/ui/StatusBadge";
+import { Skeleton } from "../components/ui/Skeleton";
 
 export default function CaseDetail() {
   const { id } = useParams();
   const [caseData, setCaseData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [showApproval, setShowApproval] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [showApprovalModal, setShowApprovalModal] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [approveError, setApproveError] = useState("");
 
+  // Fetch the case, polling while it is still processing. The timer is cleared on unmount.
   useEffect(() => {
+    let cancelled = false;
+    let timer = null;
+
     const fetchCase = () => {
       apiFetch(`/api/cases/${id}`)
         .then(res => res.json())
         .then(data => {
+          if (cancelled) return;
           setCaseData(data);
           setLoading(false);
           if (data.status === 'Processing') {
-            setTimeout(fetchCase, 2000);
+            timer = setTimeout(fetchCase, 2000);
           }
         })
         .catch(err => {
+          if (cancelled) return;
           console.error(err);
           setLoading(false);
         });
     };
-    fetchCase();
-  }, [id]);
 
-  if (loading) return <div className="p-12 text-center text-muted-foreground animate-pulse">Loading enterprise context...</div>;
+    fetchCase();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [id, reloadKey]);
+
+  const handleApprove = async () => {
+    if (!caseData) return;
+    setApproving(true);
+    setApproveError("");
+    try {
+      const res = await apiFetch(`/api/approvals/${caseData._id}/approve`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || `Approval failed (${res.status})`);
+      setCaseData(data);
+      setShowApprovalModal(false);
+    } catch (err) {
+      console.error(err);
+      setApproveError("Couldn't confirm this decision. Please try again.");
+    } finally {
+      setApproving(false);
+    }
+  };
+
+  if (loading) return (
+    <div className="space-y-6" aria-busy="true">
+      <span className="sr-only">Loading case…</span>
+      <Skeleton className="h-4 w-24" />
+      <Skeleton className="h-8 w-2/3" />
+      <Skeleton className="h-72 w-full rounded-xl" />
+    </div>
+  );
   if (!caseData) return <div className="p-12 text-center text-destructive">Case not found.</div>;
 
   const plannerLog = caseData.agentLogs?.find(l => l.agentName === "Planner Agent");
   
-  // Calculate specific mock confidences based on overall confidence to simulate breakdowns
   const overallConf = caseData.recommendation?.confidenceScore || caseData.recommendation?.confidence || caseData.explanation?.confidence || 95;
-  const mtgConf = Math.min(100, Math.floor(overallConf * 1.01));
-  const crmConf = Math.min(100, Math.floor(overallConf * 0.98));
-  const entConf = Math.min(100, Math.floor(overallConf * 1.03));
-  const histConf = Math.min(100, Math.floor(overallConf * 0.99));
 
   return (
     <div className="space-y-10 animate-fade-in pb-12 max-w-7xl mx-auto">
@@ -54,21 +91,11 @@ export default function CaseDetail() {
             <span className="text-muted-foreground flex items-center">
               <Database className="h-4 w-4 mr-1.5 opacity-70" /> {caseData.customerId}
             </span>
-            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-sm text-[11px] font-bold uppercase tracking-wider border ${
-              caseData.status === 'Completed' 
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-300' 
-                : caseData.status === 'Requires Approval' 
-                  ? 'bg-amber-50 text-amber-700 border-amber-300' 
-                  : caseData.status === 'Failed'
-                    ? 'bg-red-50 text-red-700 border-red-300'
-                    : 'bg-blue-50 text-blue-700 border-blue-300 animate-pulse'
-            }`}>
-              {caseData.status}
-            </span>
+            <StatusBadge status={caseData.status} />
           </div>
         </div>
         {caseData.status === 'Requires Approval' && (
-          <button onClick={() => setShowApproval(true)} className="mt-4 md:mt-0 bg-primary text-primary-foreground px-6 py-2.5 rounded-md text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center">
+          <button onClick={() => { setApproveError(''); setShowApprovalModal(true); }} className="mt-4 md:mt-0 bg-primary text-primary-foreground px-6 py-2.5 rounded-md text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center">
             <CheckCircle2 className="h-4 w-4 mr-2" /> Approve Decision
           </button>
         )}
@@ -302,7 +329,7 @@ export default function CaseDetail() {
                     setCaseData({...caseData, status: 'Processing'});
                     apiFetch(`/api/cases/${id}/retry`, { method: 'POST' })
                       .then(res => res.json())
-                      .then(() => window.location.reload())
+                      .then(() => { setIsRetrying(false); setReloadKey(k => k + 1); })
                       .catch(err => {
                         console.error(err);
                         setIsRetrying(false);
@@ -342,7 +369,7 @@ export default function CaseDetail() {
                       )) || <li className="text-xs text-muted-foreground flex items-center"><FileText className="w-3 h-3 mr-2" /> Standard Policies</li>}
                     </ul>
                     <div className="mt-4 pt-3 border-t border-border/50 text-[10px] text-muted-foreground flex justify-between">
-                      <span>Relevance Score: 98%</span>
+                      <span>{caseData.enterpriseContext.relevantPlaybookNames?.length ?? 0} playbooks matched</span>
                       <span>Source: Vector Search</span>
                     </div>
                   </div>
@@ -376,52 +403,51 @@ export default function CaseDetail() {
         <ExecutionGraph logs={caseData.agentLogs} status={caseData.status} />
       </div>
 
-      {/* Human Approval Modal */}
-      {showApproval && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden">
-            <div className="p-6 border-b border-border/50 flex justify-between items-center bg-[#F9FAFB]">
-              <h2 className="font-bold text-lg flex items-center"><ShieldCheck className="w-5 h-5 text-emerald-600 mr-2" /> Human Approval Required</h2>
-              <button onClick={() => setShowApproval(false)} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
-            </div>
-            <div className="p-8 space-y-6">
-              <div>
-                <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Why this recommendation was generated</h3>
-                <p className="text-sm font-medium leading-relaxed">{caseData.explanation?.reasoning || caseData.recommendation?.businessReasoning}</p>
+      {/* Human Approval Dialog */}
+      <Modal
+        open={showApprovalModal}
+        onClose={() => setShowApprovalModal(false)}
+        title="Approve this decision"
+        description="Review the reasoning, then confirm to execute the recommendation. It will be saved to memory."
+        size="md"
+        footer={
+          <>
+            <button type="button" onClick={() => setShowApprovalModal(false)} disabled={approving} className="btn btn-ghost">
+              Cancel
+            </button>
+            <button type="button" onClick={handleApprove} disabled={approving} className="btn btn-success">
+              {approving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+              {approving ? "Executing…" : "Confirm & execute"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-6">
+          <div>
+            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Why this recommendation</h3>
+            <p className="text-sm leading-relaxed">{caseData.explanation?.reasoning || caseData.recommendation?.businessReasoning}</p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Contributing agents</h3>
+              <div className="flex flex-wrap gap-2">
+                {['Meeting Agent', 'CRM Agent', 'Context Agent', 'Risk Agent'].map(a => (
+                  <span key={a} className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">{a}</span>
+                ))}
               </div>
-              
-              <div className="grid grid-cols-2 gap-6">
-                <div>
-                  <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Contributing Agents</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {['Meeting Agent', 'CRM Agent', 'Context Agent', 'Risk Agent'].map(a => (
-                      <span key={a} className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full font-semibold">{a}</span>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Expected Outcome</h3>
-                  <p className="text-sm font-bold text-emerald-600">{caseData.recommendation?.expectedBusinessImpact || "Secure renewal"}</p>
-                </div>
-              </div>
             </div>
-            <div className="p-6 bg-gray-50 border-t border-border/50 flex justify-end space-x-3">
-              <button onClick={() => setShowApproval(false)} className="px-4 py-2 text-sm font-semibold text-muted-foreground hover:bg-gray-100 rounded-md">Cancel</button>
-              <button onClick={() => {
-                apiFetch(`/api/approvals/${caseData._id}/approve`, { method: 'POST' })
-                  .then(res => res.json())
-                  .then(data => {
-                    setCaseData(data);
-                    setShowApproval(false);
-                  })
-                  .catch(console.error);
-              }} className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-md shadow-sm">
-                Confirm & Execute Decision
-              </button>
+            <div>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Expected outcome</h3>
+              <p className="text-sm font-semibold text-emerald-600">{caseData.recommendation?.expectedBusinessImpact || "Secure renewal"}</p>
             </div>
           </div>
+
+          {approveError && (
+            <p role="alert" className="text-sm text-red-600">{approveError}</p>
+          )}
         </div>
-      )}
+      </Modal>
 
     </div>
   );

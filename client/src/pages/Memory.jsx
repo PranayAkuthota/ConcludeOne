@@ -127,7 +127,7 @@ export default function Memory() {
 
   const getNodeColorClass = (type) => {
     switch (type) {
-      case "core": return "bg-indigo-600 border-indigo-200 text-white shadow-indigo-100 ring-indigo-400";
+      case "core": return "bg-zinc-200 border-zinc-500 text-zinc-900 shadow-none ring-zinc-400";
       case "input": return "bg-blue-50 border-blue-200 text-blue-700 shadow-blue-50 ring-blue-300";
       case "agent": return "bg-amber-50 border-amber-200 text-amber-700 shadow-amber-50 ring-amber-300";
       case "playbook": return "bg-purple-50 border-purple-200 text-purple-700 shadow-purple-50 ring-purple-300";
@@ -150,8 +150,8 @@ export default function Memory() {
           disabled={isSyncing}
           className={`px-5 py-2.5 rounded-md text-sm font-bold flex items-center transition-all shadow-sm ${
             syncComplete ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 
-            isSyncing ? 'bg-indigo-400 text-white cursor-not-allowed' : 
-            'bg-indigo-600 hover:bg-indigo-700 text-white'
+            isSyncing ? 'bg-muted text-muted-foreground cursor-not-allowed' : 
+            'bg-primary text-primary-foreground hover:bg-primary/90'
           }`}
         >
           {syncComplete ? (
@@ -166,14 +166,14 @@ export default function Memory() {
 
       {/* KPI Cards & Automation Rate Detail */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="glass-panel p-6 rounded-xl border-t-4 border-indigo-500 hover:shadow-md transition-shadow">
+        <div className="glass-panel p-6 rounded-xl border-t-2 border-t-zinc-600 hover:shadow-md transition-shadow">
           <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Total Nodes</span>
-          <div className="text-3xl font-black mt-2 text-indigo-950">24,931</div>
+          <div className="text-3xl font-black mt-2 text-foreground">24,931</div>
           <p className="text-xs text-muted-foreground mt-3">Active memory graph nodes</p>
         </div>
 
         {/* Impressive Automation Rate Widget */}
-        <div className="glass-panel p-6 rounded-xl border-t-4 border-emerald-500 hover:shadow-md transition-shadow md:col-span-2">
+        <div className="glass-panel p-6 rounded-xl border-t-2 border-t-zinc-600 hover:shadow-md transition-shadow md:col-span-2">
           <div className="flex justify-between items-start">
             <div>
               <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Automation Rate</span>
@@ -195,9 +195,9 @@ export default function Memory() {
           </p>
         </div>
 
-        <div className="glass-panel p-6 rounded-xl border-t-4 border-purple-500 hover:shadow-md transition-shadow">
+        <div className="glass-panel p-6 rounded-xl border-t-2 border-t-zinc-600 hover:shadow-md transition-shadow">
           <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Active Embeddings</span>
-          <div className="text-3xl font-black mt-2 text-purple-950">3.2M</div>
+          <div className="text-3xl font-black mt-2 text-foreground">3.2M</div>
           <p className="text-xs text-muted-foreground mt-3">High-dimensional vector storage</p>
         </div>
       </div>
