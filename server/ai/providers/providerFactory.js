@@ -4,11 +4,12 @@ const { GroqProvider } = require("./groq.provider");
 const { BaseProvider } = require("./base.provider");
 
 class FallbackProvider extends BaseProvider {
-  constructor(primary, fallbacks) {
+  constructor(primary, fallbacks, onProviderUsed = null) {
     super(primary.name);
     this.primary = primary;
     this.fallbacks = fallbacks;
     this.lastUsedProviderName = primary.name;
+    this.onProviderUsed = onProviderUsed;
   }
 
   async invoke(prompt, schema = null) {
@@ -21,6 +22,9 @@ class FallbackProvider extends BaseProvider {
         console.log(`[ORCHESTRATION] Invoking provider: ${provider.name}`);
         const result = await provider.invoke(prompt, schema);
         this.lastUsedProviderName = provider.name;
+        if (this.onProviderUsed) {
+          this.onProviderUsed(provider.name);
+        }
         return result;
       } catch (error) {
         lastError = error;
@@ -34,61 +38,84 @@ class FallbackProvider extends BaseProvider {
 }
 
 class ProviderFactory {
-  static getProvider(modelEnvKey = "RECOMMENDATION_MODEL") {
-    // 1. Determine configured providers
+  static lastActiveProviderByKey = new Map();
+
+  static _hasUsableKey(key) {
+    return Boolean(key && key !== "YOUR_API_KEY_HERE" && key !== "mock-key-for-development");
+  }
+
+  static _resolveModel(modelEnvKey, defaultName) {
+    return process.env[modelEnvKey] || defaultName;
+  }
+
+  static _buildChain(modelEnvKey = "RECOMMENDATION_MODEL") {
     const configuredProvider = process.env.AI_PROVIDER || "gemini";
-    
+
     const geminiKey = process.env.GEMINI_API_KEY;
     const openrouterKey = process.env.OPENROUTER_API_KEY;
     const groqKey = process.env.GROQ_API_KEY;
 
-    const geminiModel = process.env[modelEnvKey] || (modelEnvKey === "MEETING_MODEL" ? "gemini-2.5-flash-lite" : "gemini-2.5-flash");
+    const geminiModel = this._resolveModel(
+      modelEnvKey,
+      modelEnvKey === "MEETING_MODEL" ? "gemini-2.5-flash-lite" : "gemini-2.5-flash"
+    );
     const openrouterModel = process.env.OPENROUTER_MODEL || "google/gemini-2.5-flash";
     const groqModel = process.env.GROQ_MODEL || "llama-3.1-8b-instant";
 
-    // Instantiators
-    const makeGemini = () => new GeminiProvider(geminiKey, geminiModel);
-    const makeOpenRouter = () => new OpenRouterProvider(openrouterKey, openrouterModel);
-    const makeGroq = () => new GroqProvider(groqKey, groqModel);
+    const candidates = {
+      gemini: this._hasUsableKey(geminiKey) ? () => new GeminiProvider(geminiKey, geminiModel) : null,
+      openrouter: this._hasUsableKey(openrouterKey) ? () => new OpenRouterProvider(openrouterKey, openrouterModel) : null,
+      groq: this._hasUsableKey(groqKey) ? () => new GroqProvider(groqKey, groqModel) : null
+    };
 
-    // Create the primary provider based on env configuration
-    let primary;
-    let chain = [];
-
-    if (configuredProvider === "openrouter" && openrouterKey) {
-      primary = makeOpenRouter();
-      if (geminiKey) chain.push(makeGemini());
-      if (groqKey) chain.push(makeGroq());
-    } else if (configuredProvider === "groq" && groqKey) {
-      primary = makeGroq();
-      if (geminiKey) chain.push(makeGemini());
-      if (openrouterKey) chain.push(makeOpenRouter());
-    } else if (configuredProvider === "demo") {
+    if (configuredProvider === "demo") {
       throw new Error("Demo Mode / Mock Provider is disabled. Only AI Providers are allowed.");
-    } else {
-      // Default to Gemini
-      if (geminiKey && geminiKey !== "YOUR_API_KEY_HERE" && geminiKey !== "mock-key-for-development") {
-        primary = makeGemini();
-        if (openrouterKey) chain.push(makeOpenRouter());
-        if (groqKey) chain.push(makeGroq());
-      } else if (openrouterKey) {
-        primary = makeOpenRouter();
-        if (groqKey) chain.push(makeGroq());
-      } else if (groqKey) {
-        primary = makeGroq();
-      } else {
-        throw new Error("No active AI providers configured. Please set GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY in your .env.");
-      }
     }
 
+    const order =
+      configuredProvider === "openrouter"
+        ? ["openrouter", "gemini", "groq"]
+        : configuredProvider === "groq"
+          ? ["groq", "gemini", "openrouter"]
+          : ["gemini", "openrouter", "groq"];
+
+    const instantiated = order
+      .map((name) => (candidates[name] ? candidates[name]() : null))
+      .filter(Boolean);
+
+    if (instantiated.length === 0) {
+      throw new Error(
+        "No active AI providers configured. Please set GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY in your .env."
+      );
+    }
+
+    const [primary, ...chain] = instantiated;
+    return { primary, chain };
+  }
+
+  static getProvider(modelEnvKey = "RECOMMENDATION_MODEL") {
+    const { primary, chain } = this._buildChain(modelEnvKey);
+    this.lastActiveProviderByKey.set(modelEnvKey, primary.name);
+
     console.log(`ProviderFactory: Primary [${primary.name}], Failover Chain [${chain.map(p => p.name).join(" -> ")}]`);
-    return new FallbackProvider(primary, chain);
+    return new FallbackProvider(primary, chain, (usedName) => {
+      this.lastActiveProviderByKey.set(modelEnvKey, usedName);
+    });
   }
 
   static getProviderName(modelEnvKey = "RECOMMENDATION_MODEL") {
-    const modelName = process.env[modelEnvKey] || "gemini-2.5-flash";
-    return modelName === "gemini-2.5-flash-lite" ? "Gemini 2.5 Flash-Lite" : "Gemini 2.5 Flash";
+    if (this.lastActiveProviderByKey.has(modelEnvKey)) {
+      return this.lastActiveProviderByKey.get(modelEnvKey);
+    }
+
+    try {
+      const { primary } = this._buildChain(modelEnvKey);
+      return primary.name;
+    } catch {
+      const configured = process.env.AI_PROVIDER || "gemini";
+      return `${configured} (unconfigured)`;
+    }
   }
 }
 
-module.exports = { ProviderFactory };
+module.exports = { ProviderFactory, FallbackProvider };
