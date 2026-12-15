@@ -3,10 +3,11 @@ const router = express.Router();
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { protect } = require("../middleware/authMiddleware");
+const { getJwtSecret } = require("../config/jwt");
 
 // Generate JWT token
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || "conclude_one_jwt_secret_key_2026", {
+  return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: "30d",
   });
 };
@@ -22,16 +23,18 @@ router.post("/signup", async (req, res) => {
       return res.status(400).json({ error: "Please fill in all fields" });
     }
 
+    const normalizedEmail = String(email).trim().toLowerCase();
+
     // Check if user exists
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ error: "User already exists with this email" });
     }
 
     // Create user
     const user = await User.create({
-      name,
-      email,
+      name: String(name).trim(),
+      email: normalizedEmail,
       password,
     });
 
@@ -63,7 +66,8 @@ router.post("/login", async (req, res) => {
     }
 
     // Check for user
-    const user = await User.findOne({ email }).select("+password");
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail }).select("+password");
     if (!user) {
       return res.status(401).json({ error: "Invalid email or password" });
     }

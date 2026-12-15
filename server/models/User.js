@@ -29,18 +29,23 @@ const UserSchema = new mongoose.Schema({
   },
 });
 
-// Hash password before saving
-UserSchema.pre("save", async function (next) {
+// Hash password before saving (Mongoose 9 async middleware uses returned promise, no next callback)
+async function hashUserPasswordIfModified() {
   if (!this.isModified("password")) {
-    next();
+    return;
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
-});
+}
+
+UserSchema.pre("save", hashUserPasswordIfModified);
 
 // Compare password method
 UserSchema.methods.matchPassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
-module.exports = mongoose.model("User", UserSchema);
+const User = mongoose.model("User", UserSchema);
+User._hashUserPasswordIfModified = hashUserPasswordIfModified;
+
+module.exports = User;

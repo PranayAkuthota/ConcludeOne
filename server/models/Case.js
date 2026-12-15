@@ -34,6 +34,8 @@ const caseSchema = new mongoose.Schema({
   error: String,
   inputs: {
     meetingTranscript: String,
+    crmNotes: String,
+    emails: String,
     additionalNotes: String
   },
   enterpriseContext: mongoose.Schema.Types.Mixed,

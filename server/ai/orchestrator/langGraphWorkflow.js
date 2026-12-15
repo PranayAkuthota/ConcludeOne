@@ -38,7 +38,7 @@ const routeRecommendation = (state) => {
 
 const routePlanner = (state) => {
   // Returns an array of node names for LangGraph to execute in parallel
-  return state.nextAgents || ["meeting_node", "crm_node", "knowledge_node"];
+  return state.nextAgents || ["meeting_node", "crm_node", "context_node"];
 };
 
 const buildGraph = () => {
@@ -84,4 +84,4 @@ const runWorkflow = async (initialState) => {
   return await graph.invoke(initialState);
 };
 
-module.exports = { buildGraph, runWorkflow };
+module.exports = { buildGraph, runWorkflow, routePlanner, routeRecommendation };
